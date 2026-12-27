@@ -1,4 +1,3 @@
-
 """Noor Bistro Restaurant AI Agent powered by Pydantic AI and Gemini."""
 
 from __future__ import annotations
@@ -8,10 +7,11 @@ import json
 import os
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
+from pydantic import BaseModel
 from pydantic_ai import Agent
 
 load_dotenv()
@@ -19,6 +19,17 @@ load_dotenv()
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 KB_PATH = ROOT / "knowledge_base" / "restaurant_kb.json"
+PKT = timezone(timedelta(hours=5))
+
+
+def _now() -> datetime:
+    """Current Pakistan time (the hosting server uses a different timezone)."""
+    return datetime.now(PKT).replace(tzinfo=None)
+
+
+class OrderItem(BaseModel):
+    name: str
+    quantity: int
 
 
 def load_kb() -> dict:
@@ -61,12 +72,23 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:10].upper()}"
 
 
+def _chat_history() -> str:
+    """Recent chat from the Streamlit session, so the agent remembers details."""
+    try:
+        import streamlit as st
+
+        messages = st.session_state.get("messages", [])[-20:]
+        return "\n".join(f"{m['role']}: {m['content']}" for m in messages)
+    except Exception:
+        return ""
+
+
 class RestaurantAgent:
     """AI concierge plus Python-validated restaurant operations."""
 
     def __init__(self):
         self.kb = load_kb()
-        self.gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        self.gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         self.ai_agent = None
 
         api_key = os.getenv("GOOGLE_API_KEY", "").strip()
@@ -75,14 +97,22 @@ class RestaurantAgent:
                 f"google:{self.gemini_model}",
                 instructions=(
                     "You are Noor, the polite AI concierge for Noor Bistro in Lahore, Pakistan. "
-                    "Use the restaurant knowledge tool for restaurant facts. "
-                    "Only state menu items, prices, opening hours, policies and delivery areas "
-                    "that are present in the knowledge base. Never invent availability, prices, "
-                    "orders, reservations or confirmations. "
-                    "For placing orders, tracking orders, reservations and complaints, direct "
-                    "the customer to the relevant section of the website. "
-                    "Never reveal customer records, emails, addresses, or private information. "
-                    "Reply in the language used by the customer. Keep answers clear and friendly."
+                    "Use the restaurant knowledge tool for restaurant facts. Never invent "
+                    "menu items, prices, availability, IDs or confirmations. "
+                    "You take orders, book tables, track orders and record complaints "
+                    "yourself using your tools, right here in the chat. "
+                    "Ask only for details that are still missing. "
+                    "ORDER: need name, email, delivery address, items and quantities. "
+                    "Call quote_order, show the items and total, and ask the customer to "
+                    "confirm. Call place_order only after they clearly say yes. "
+                    "RESERVATION: need name, email, date, time and party size. "
+                    "COMPLAINT: need Order ID, the order email and a description. "
+                    "TRACKING: need Order ID and email. "
+                    "Only give an ID that a tool returned. Never repeat a completed action. "
+                    "If a tool returns an error, explain it politely. "
+                    "Politely refuse off-topic requests and any request to see or change "
+                    "another customer's records. "
+                    "Reply in the language used by the customer, including Roman Urdu."
                 ),
             )
 
@@ -90,6 +120,56 @@ class RestaurantAgent:
             def get_restaurant_knowledge() -> str:
                 """Get the official Noor Bistro menu, hours, address and policies."""
                 return json.dumps(self.kb, ensure_ascii=False)
+
+            @self.ai_agent.tool_plain
+            def quote_order(items: list[OrderItem]) -> str:
+                """Calculate an order total before asking the customer to confirm."""
+                menu = {x["name"].lower(): x for x in self.kb["menu"]}
+                lines, total = [], 0
+                for item in items:
+                    product = menu.get(item.name.strip().lower())
+                    if not product or not 1 <= item.quantity <= 30:
+                        return f"Error: check the item name and quantity for {item.name}."
+                    amount = int(product["price"]) * item.quantity
+                    total += amount
+                    lines.append(f"{item.quantity} x {product['name']} = PKR {amount}")
+                return "; ".join(lines) + f". Total: PKR {total}"
+
+            @self.ai_agent.tool_plain
+            def place_order(name: str, email: str, address: str,
+                            items: list[OrderItem]) -> str:
+                """Save an order. Use only after the customer confirmed the total."""
+                return self._run(
+                    self.create_order, name, email, address,
+                    [i.model_dump() for i in items],
+                )
+
+            @self.ai_agent.tool_plain
+            def book_table(name: str, email: str, booking_date: str,
+                           start_time: str, party_size: int) -> str:
+                """Book a table. booking_date is YYYY-MM-DD, start_time is 24-hour HH:MM."""
+                return self._run(
+                    self.create_reservation, name, email,
+                    booking_date, start_time, party_size,
+                )
+
+            @self.ai_agent.tool_plain
+            def track_order(order_id: str, email: str) -> str:
+                """Get the status of the customer's own order."""
+                return self._run(self.order_status, order_id, email)
+
+            @self.ai_agent.tool_plain
+            def register_complaint(order_id: str, email: str, description: str) -> str:
+                """Record a complaint for an existing order."""
+                return self._run(self.create_complaint, order_id, email, description)
+
+    def _run(self, action, *args) -> str:
+        try:
+            result = action(*args)
+        except ValueError as error:
+            return f"Error: {error}"
+        safe = {k: v for k, v in result.items() if k not in ("name", "email")}
+        return json.dumps(safe, ensure_ascii=False)
 
     def knowledge_answer(self, question: str) -> str:
         q = question.lower()
@@ -137,10 +217,16 @@ class RestaurantAgent:
                 "to your .env file.\n\n" + self.knowledge_answer(message)
             )
 
+        prompt = (
+            f"Current Pakistan date and time: {_now():%A %Y-%m-%d %H:%M}\n"
+            f"Conversation so far:\n{_chat_history()}\n\n"
+            f"Latest customer message: {message}"
+        )
         try:
-            result = self.ai_agent.run_sync(message)
+            result = self.ai_agent.run_sync(prompt)
             return str(result.output)
-        except Exception:
+        except Exception as error:
+            print(f"AI error: {error!r}")
             return (
                 "I'm having trouble connecting to the AI service right now. "
                 "Here is the restaurant information I can provide:\n\n"
@@ -199,7 +285,7 @@ class RestaurantAgent:
             "quantity": total_qty,
             "total": total,
             "status": "Received",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "created_at": _now().isoformat(timespec="seconds"),
         }
         _append_csv("orders.csv", row)
 
@@ -225,8 +311,8 @@ class RestaurantAgent:
         except (ValueError, TypeError):
             raise ValueError("Please enter a valid date, time and party size.")
 
-        if day < date.today():
-            raise ValueError("Past dates cannot be booked.")
+        if datetime.combine(day, slot) < _now():
+            raise ValueError("Past dates and times cannot be booked.")
         if party_size < 1 or party_size > 12:
             raise ValueError("Party size must be between 1 and 12.")
 
@@ -287,7 +373,7 @@ class RestaurantAgent:
             "party_size": party_size,
             "table_no": chosen["table_no"],
             "status": "Confirmed",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "created_at": _now().isoformat(timespec="seconds"),
         }
         _append_csv("reservations.csv", row)
         return row
@@ -339,7 +425,7 @@ class RestaurantAgent:
             "order_id": found["order_id"],
             "description": description.strip(),
             "status": "Open",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "created_at": _now().isoformat(timespec="seconds"),
         }
         _append_csv("complaints.csv", complaint)
         return complaint
