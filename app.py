@@ -5,6 +5,12 @@ import pandas as pd
 import streamlit as st
 
 from agent import RestaurantAgent, _read_csv
+try:
+    for key in ["GOOGLE_API_KEY", "GEMINI_MODEL", "STAFF_DASHBOARD_PASSWORD"]:
+        if key in st.secrets:
+            os.environ[key] = str(st.secrets[key])
+except Exception:
+    pass
 
 st.set_page_config(
     page_title="Noor Bistro | Restaurant AI",
