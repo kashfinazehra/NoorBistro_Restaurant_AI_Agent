@@ -1,0 +1,126 @@
+{
+  "restaurant": {
+    "name": "Noor Bistro",
+    "tagline": "Comfort food, thoughtful service, and a little warmth in every meal.",
+    "address": "Main Boulevard, Gulberg III, Lahore, Pakistan",
+    "phone": "+92 300 1234567"
+  },
+  "opening_hours": {
+    "days": "Monday to Sunday",
+    "open": "11:00",
+    "close": "23:00"
+  },
+  "delivery_areas": [
+    "Gulberg",
+    "Model Town",
+    "Garden Town",
+    "Faisal Town",
+    "Johar Town"
+  ],
+  "tables": [
+    {
+      "table_no": "T1",
+      "seats": 2
+    },
+    {
+      "table_no": "T2",
+      "seats": 2
+    },
+    {
+      "table_no": "T3",
+      "seats": 4
+    },
+    {
+      "table_no": "T4",
+      "seats": 4
+    },
+    {
+      "table_no": "T5",
+      "seats": 6
+    },
+    {
+      "table_no": "T6",
+      "seats": 8
+    }
+  ],
+  "menu": [
+    {
+      "name": "Beef Seekh Kebab",
+      "category": "Starters",
+      "price": 650,
+      "description": "Grilled beef seekh kebab served with mint chutney.",
+      "dietary": "Contains meat"
+    },
+    {
+      "name": "Chicken Corn Soup",
+      "category": "Starters",
+      "price": 450,
+      "description": "Warm chicken and sweet-corn soup.",
+      "dietary": "Contains chicken"
+    },
+    {
+      "name": "Crispy Chicken Burger",
+      "category": "Burgers",
+      "price": 850,
+      "description": "Crispy chicken fillet, lettuce and house sauce.",
+      "dietary": "Contains chicken"
+    },
+    {
+      "name": "Classic Beef Burger",
+      "category": "Burgers",
+      "price": 1050,
+      "description": "Beef patty, cheddar and signature sauce.",
+      "dietary": "Contains beef and dairy"
+    },
+    {
+      "name": "Chicken Biryani",
+      "category": "Main Course",
+      "price": 550,
+      "description": "Aromatic basmati rice with spiced chicken.",
+      "dietary": "Contains chicken"
+    },
+    {
+      "name": "Chicken Karahi",
+      "category": "Main Course",
+      "price": 1450,
+      "description": "Traditional tomato-based chicken karahi.",
+      "dietary": "Contains chicken"
+    },
+    {
+      "name": "Vegetable Pasta",
+      "category": "Main Course",
+      "price": 780,
+      "description": "Penne pasta with seasonal vegetables in a creamy sauce.",
+      "dietary": "Vegetarian"
+    },
+    {
+      "name": "Margherita Pizza",
+      "category": "Pizza",
+      "price": 1100,
+      "description": "Classic pizza with tomato, mozzarella and basil.",
+      "dietary": "Vegetarian"
+    },
+    {
+      "name": "Chocolate Brownie",
+      "category": "Desserts",
+      "price": 420,
+      "description": "Warm chocolate brownie.",
+      "dietary": "Contains dairy"
+    },
+    {
+      "name": "Mint Lemonade",
+      "category": "Drinks",
+      "price": 250,
+      "description": "Fresh mint and lemon cooler.",
+      "dietary": "Non-alcoholic"
+    }
+  ],
+  "policies": [
+    "Prices are in Pakistani Rupees (PKR).",
+    "Delivery is available only in the listed delivery areas.",
+    "Orders require customer name, valid email and delivery address.",
+    "Reservations require a date, time and party size.",
+    "A table cannot have overlapping 90-minute reservations.",
+    "Complaints must include a valid Order ID."
+  ]
+}
