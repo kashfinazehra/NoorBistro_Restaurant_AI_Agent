@@ -1,7 +1,7 @@
 # 🍽️ Noor Bistro — Restaurant AI Agent
 
 ### Smart Service, Better Dining Experience
-
+**Live Demo:** https://noorbistrorestaurantaiagent-jkbu5cr7oebz7equ9uignz.streamlit.app/
 **Noor Bistro** is an AI-powered restaurant management and customer assistance application developed using Python, Streamlit, Pydantic AI, and Google Gemini.
 
 The application provides an interactive restaurant experience where customers can explore the menu, ask questions, place food orders, reserve tables, track orders, and register complaints. It also includes a secure staff dashboard for monitoring restaurant activities.
